@@ -1,1 +1,267 @@
 
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0866c6">
+<title>مصروفي</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#f3f7fc;color:#17324f;
+ font-family:Arial,sans-serif
+}
+header{
+ background:linear-gradient(135deg,#064b91,#1684dc);
+ color:white;text-align:center;padding:25px 15px;
+ border-radius:0 0 24px 24px
+}
+header h1{margin:0 0 8px}
+header p{margin:0;font-size:14px}
+main{max-width:550px;margin:auto;padding:15px}
+.card{
+ background:white;border-radius:16px;padding:17px;
+ margin-bottom:14px;box-shadow:0 3px 12px #17324f12
+}
+.balance{text-align:center}
+.balance small{color:#71839a}
+.balance h2{font-size:30px;color:#0871cf;margin:10px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:14px;background:#f4f8fd;border-radius:12px}
+.stat small{display:block;color:#71839a;margin-bottom:7px}
+.income{color:#15945d;font-weight:bold}
+.expense{color:#d94d58;font-weight:bold}
+h3{margin:0 0 14px;color:#0759a5}
+label{display:block;margin:12px 0 6px;font-size:14px}
+input,select{
+ width:100%;padding:12px;border:1px solid #d9e3ef;
+ border-radius:10px;font-size:16px;background:white
+}
+button{
+ border:0;border-radius:10px;padding:12px;
+ background:#0872ce;color:white;font-size:15px;
+ font-weight:bold;cursor:pointer
+}
+button:active{opacity:.8}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions button{width:100%}
+.secondary{background:#e7f1fc;color:#0759a5}
+.full{width:100%;margin-top:14px}
+.item{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:8px;padding:12px 0;border-bottom:1px solid #edf1f6
+}
+.item:last-child{border:0}
+.item small{display:block;color:#7b8b9e;margin-top:5px}
+.delete{background:#fff0f0;color:#c33;padding:8px 11px}
+.empty{text-align:center;color:#8292a5;padding:18px}
+footer{text-align:center;color:#8795a6;font-size:12px;padding:15px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>مصروفي 💙</h1>
+<p>اعرف أين تذهب أموالك</p>
+</header>
+
+<main>
+
+<section class="card balance">
+<small>الرصيد الحالي</small>
+<h2 id="balance">0 دج</h2>
+<div class="stats">
+<div class="stat">
+<small>مجموع المداخيل</small>
+<span class="income" id="totalIncome">0</span>
+</div>
+<div class="stat">
+<small>مجموع المصاريف</small>
+<span class="expense" id="totalExpense">0</span>
+</div>
+</div>
+</section>
+
+<section class="card">
+<h3>إضافة عملية جديدة</h3>
+
+<label>نوع العملية</label>
+<select id="type">
+<option value="expense">مصروف</option>
+<option value="income">مدخول</option>
+</select>
+
+<label>المبلغ</label>
+<input id="amount" type="number" min="0.01" step="0.01"
+placeholder="أدخل المبلغ">
+
+<label>التصنيف</label>
+<select id="category">
+<option>طعام</option>
+<option>نقل</option>
+<option>فواتير</option>
+<option>صحة</option>
+<option>تسوق</option>
+<option>تعليم</option>
+<option>راتب</option>
+<option>أخرى</option>
+</select>
+
+<label>ملاحظة (اختياري)</label>
+<input id="note" type="text" placeholder="مثلاً: مشتريات">
+
+<div style="height:12px"></div>
+<button class="full" onclick="addOperation()">حفظ العملية</button>
+</section>
+
+<section class="card">
+<h3>العملة</h3>
+<select id="currency" onchange="changeCurrency()">
+<option value="DZD">الدينار الجزائري (دج)</option>
+<option value="EUR">اليورو (€)</option>
+<option value="USD">الدولار ($)</option>
+<option value="SAR">الريال السعودي</option>
+<option value="TND">الدينار التونسي</option>
+</select>
+<p style="font-size:12px;color:#8493a4">
+تغيير العملة يغيّر طريقة عرض المبالغ فقط، ولا يحوّل قيمها بسعر الصرف.
+</p>
+</section>
+
+<section class="card">
+<h3>سجل العمليات</h3>
+<div id="history"></div>
+</section>
+
+<footer>مصروفي - نسختك التجريبية الأولى 💙</footer>
+</main>
+
+<script>
+const STORAGE_KEY="masroofi_data_v1";
+const CURRENCY_KEY="masroofi_currency_v1";
+
+let operations=[];
+let currency="DZD";
+
+try{
+ operations=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");
+ if(!Array.isArray(operations)) operations=[];
+}catch(e){operations=[]}
+
+currency=localStorage.getItem(CURRENCY_KEY)||"DZD";
+document.getElementById("currency").value=currency;
+
+function symbol(){
+ return {
+ DZD:"دج",EUR:"€",USD:"$",SAR:"ر.س",TND:"د.ت"
+ }[currency]||currency;
+}
+
+function money(value){
+ return new Intl.NumberFormat("ar-DZ",{
+ maximumFractionDigits:2
+ }).format(value)+" "+symbol();
+}
+
+function save(){
+ localStorage.setItem(STORAGE_KEY,JSON.stringify(operations));
+ localStorage.setItem(CURRENCY_KEY,currency);
+}
+
+function addOperation(){
+ const amount=Number(document.getElementById("amount").value);
+ const type=document.getElementById("type").value;
+ const category=document.getElementById("category").value;
+ const note=document.getElementById("note").value.trim();
+
+ if(!Number.isFinite(amount)||amount<=0){
+  alert("يرجى إدخال مبلغ صحيح");
+  return;
+ }
+
+ operations.unshift({
+ id:Date.now().toString()+Math.random().toString(16).slice(2),
+ amount,type,category,note,
+ date:new Date().toISOString()
+ });
+
+ save();
+ document.getElementById("amount").value="";
+ document.getElementById("note").value="";
+ render();
+}
+
+function removeOperation(id){
+ if(!confirm("هل تريد حذف هذه العملية؟"))return;
+ operations=operations.filter(x=>x.id!==id);
+ save();
+ render();
+}
+
+function changeCurrency(){
+ currency=document.getElementById("currency").value;
+ save();
+ render();
+}
+
+function render(){
+ let income=0,expense=0;
+
+ operations.forEach(x=>{
+  if(x.type==="income")income+=Number(x.amount);
+  else expense+=Number(x.amount);
+ });
+
+ document.getElementById("balance").textContent=
+ money(income-expense);
+ document.getElementById("totalIncome").textContent=
+ money(income);
+ document.getElementById("totalExpense").textContent=
+ money(expense);
+
+ const history=document.getElementById("history");
+
+ if(!operations.length){
+  history.innerHTML='<div class="empty">لا توجد عمليات بعد</div>';
+  return;
+ }
+
+ history.replaceChildren();
+
+ operations.forEach(x=>{
+  const row=document.createElement("div");
+  row.className="item";
+
+  const info=document.createElement("div");
+  const title=document.createElement("strong");
+  title.textContent=x.category+(x.note?" - "+x.note:"");
+
+  const date=document.createElement("small");
+  date.textContent=new Date(x.date).toLocaleDateString("ar-DZ");
+
+  info.append(title,date);
+
+  const right=document.createElement("div");
+  right.style.textAlign="left";
+
+  const value=document.createElement("div");
+  value.className=x.type==="income"?"income":"expense";
+  value.textContent=(x.type==="income"?"+":"-")+money(x.amount);
+
+  const del=document.createElement("button");
+  del.className="delete";
+  del.textContent="حذف";
+  del.onclick=()=>removeOperation(x.id);
+
+  right.append(value,del);
+  row.append(info,right);
+  history.append(row);
+ });
+}
+
+render();
+</script>
+</body>
+</html>
